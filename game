@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+ <meta charset="UTF-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1.0">
+ <title>Set Game</title>
+ <script src="https://cdn.tailwindcss.com"></script>
+ <style>
+ @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+
+ body {
+ font-family: 'Inter', sans-serif;
+ background-color: #f0f4f8;
+ color: #334155;
+ display: flex;
+ flex-direction: column;
+ align-items: center;
+ justify-content: center;
+ padding: 2rem;
+ min-height: 100vh;
+ }
+
+ .container {
+ display: flex;
+ flex-direction: column;
+ align-items: center;
+ gap: 1rem;
+ width: 100%;
+ max-width: 900px;
+ }
+
+ .game-area {
+ display: flex;
+ flex-direction: column;
+ align-items: center;
+ gap: 1rem;
+ width: 100%;
+ padding: 1.5rem;
+ background-color: #ffffff;
+ border-radius: 1.5rem;
+ box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+ border: 2px solid #e2e8f0;
+ }
+
+ h1 {
+ font-size: 2.5rem;
+ font-weight: 700;
+ color: #1e293b;
+ }
+
+ #gameCanvas {
+ border: 2px solid #cbd5e1;
+ background-color: #f8fafc;
+ border-radius: 1rem;
+ width: 100%;
+ touch-action: none;
+ }
+
+ .info-panel {
+ display: flex;
+ justify-content: center;
+ gap: 2rem;
+ width: 100%;
+ padding: 1rem;
+ background-color: #f1f5f9;
+ border-radius: 1rem;
+ }
+
+ .info-item {
+ display: flex;
+ flex-direction: column;
+ align-items: center;
+ gap: 0.5rem;
+ }
+
+ .info-label {
+ font-weight: 600;
+ color: #475569;
+ }
+
+ .info-value {
+ font-size: 1.5rem;
+ font-weight: 700;
+ color: #1e293b;
+ }
+
+ .action-buttons {
+ display: flex;
+ justify-content: center;
+ flex-wrap: wrap;
+ gap: 1rem;
+ width: 100%;
+ }
+
+ .action-buttons button {
+ padding: 0.75rem 1.5rem;
+ border-radius: 9999px;
+ font-weight: 600;
+ transition: all 0.2s ease-in-out;
+ cursor: pointer;
+ box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+ border: none;
+ }
+
+ .action-buttons button:hover {
+ transform: translateY(-2px);
+ box-shadow: 0 6px 10px -1px rgba(0, 0, 0, 0.1), 0 3px 6px -1px rgba(0, 0, 0, 0.08);
+ }
+ 
+ #newGameBtn {
+ background-color: #4ade80;
+ color: #ffffff;
+ }
+ #newGameBtn:hover {
+ background-color: #22c55e;
+ }
+ 
+ #addCardsBtn {
+ background-color: #60a5fa;
+ color: #ffffff;
+ }
+ #addCardsBtn:hover {
+ background-color: #3b82f6;
+ }
+
+ .overlay {
+ position: fixed;
+ top: 0;
+ left: 0;
+ width: 100%;
+ height: 100%;
+ background: rgba(0, 0, 0, 0.7);
+ display: flex;
+ justify-content: center;
+ align-items: center;
+ z-index: 1000;
+ opacity: 0;
+ visibility: hidden;
+ transition: opacity 0.3s ease-in-out, visibility 0.3s ease-in-out;
+ }
+
+ .overlay.visible {
+ opacity: 1;
+ visibility: visible;
+ }
+
+ .modal {
+ background: #ffffff;
+ padding: 2rem;
+ border-radius: 1.5rem;
+ text-align: center;
+ box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+ max-width: 400px;
+ transform: scale(0.9);
+ transition: transform 0.3s ease-in-out;
+ }
+
+ .overlay.visible .modal {
+ transform: scale(1);
+ }
+
+ .modal-title {
+ font-size: 2rem;
+ font-weight: 700;
+ margin-bottom: 1rem;
+ color: #1e293b;
+ }
+
+ .modal-message {
+ font-size: 1.125rem;
+ color: #475569;
+ margin-bottom: 1.5rem;
+ }
+
+ .modal-button {
+ padding: 0.75rem 2rem;
+ background-color: #3b82f6;
+ color: #ffffff;
+ border: none;
+ border-radius: 9999px;
+ font-weight: 600;
+ cursor: pointer;
+ transition: background-color 0.2s;
+ }
+
+ .modal-button:hover {
+ background-color: #2563eb;
+ }
+
+ </style>
+</head>
+<body>
+
+ <div class="container">
+ <h1 class="text-4xl sm:text-5xl font-extrabold text-gray-900 mb-4">Set Game</h1>
+ <div class="game-area">
+ <canvas id="gameCanvas"></canvas>
+ <div class="info-panel">
+ <div class="info-item">
+ <span class="info-label">Sets Found:</span>
+ <span id="setsFound" class="info-value">0</span>
+ </div>
+ <div class="info-item">
+ <span class="info-label">Cards Remaining:</span>
+ <span id="cardsRemaining" class="info-value">81</span>
+ </div>
+ </div>
+ <div class="action-buttons">
+ <button id="newGameBtn">New Game</button>
+ <button id="addCardsBtn">Add 3 Cards</button>
+ </div>
+ </div>
+ </div>
+
+ <div id="modalOverlay" class="overlay">
+ <div class="modal">
+ <h2 id="modalTitle" class="modal-title"></h2>
+ <p id="modalMessage" class="modal-message"></p>
+ <button id="modalBtn" class="modal-button">Close</button>
+ </div>
+ </div>
+
+ <script>
+ // Set up the canvas and context
+ const canvas = document.getElementById('gameCanvas');
+ const ctx = canvas.getContext('2d');
+ const setsFoundEl = document.getElementById('setsFound');
+ const cardsRemainingEl = document.getElementById('cardsRemaining');
+ const addCardsBtn = document.getElementById('addCardsBtn');
+ const newGameBtn = document.getElementById('newGameBtn');
+ const modalOverlay = document.getElementById('modalOverlay');
+ const modalTitleEl = document.getElementById('modalTitle');
+ const modalMessageEl = document.getElementById('modalMessage');
+ const modalBtn = document.getElementById('modalBtn');
+
+ // Card properties
+ const SHAPES = ['oval', 'diamond', 'squiggle'];
+ const COLORS = ['red', 'green', 'purple'];
+ const SHADING = ['solid', 'striped', 'open'];
+ const NUMBERS = [1, 2, 3];
+
+ let deck = [];
+ let cardsOnTable = [];
+ let selectedCards = [];
+ let setsFound = 0;
+
+ // Card rendering dimensions
+ const CARD_WIDTH = 120;
+ const CARD_HEIGHT = 180;
+ const CARD_MARGIN = 10;
+ const CARD_PADDING = 10;
+ const SHAPE_HEIGHT = 20;
+ const SHAPE_SPACING = 15;
+
+ // Colors
+ const CARD_BG = '#ffffff';
+ const CARD_BORDER = '#94a3b8';
+ const SELECTED_BORDER = '#2563eb';
+ const SHADOW_COLOR = 'rgba(0, 0, 0, 0.1)';
+ const RED = '#ef4444';
+ const GREEN = '#22c55e';
+ const PURPLE = '#8b5cf6';
+
+ // --- Game Logic ---
+ function createDeck() {
+ deck = [];
+ for (const shape of SHAPES) {
+ for (const color of COLORS) {
+ for (const shading of SHADING) {
+ for (const number of NUMBERS) {
+ deck.push({ shape, color, shading, number });
+ }
+ }
+ }
+ }
+ shuffleDeck();
+ }
+
+ function shuffleDeck() {
+ for (let i = deck.length - 1; i > 0; i--) {
+ const j = Math.floor(Math.random() * (i + 1));
+ [deck[i], deck[j]] = [deck[j], deck[i]];
+ }
+ }
+
+ function dealCards(num) {
+ if (deck.length >= num) {
+ for (let i = 0; i < num; i++) {
+ cardsOnTable.push(deck.pop());
+ }
+ return true;
+ }
+ return false;
+ }
+
+ function isSet(cards) {
+ if (cards.length !== 3) return false;
+
+ const shapes = cards.map(c => c.shape);
+ const colors = cards.map(c => c.color);
+ const shadings = cards.map(c => c.shading);
+ const numbers = cards.map(c => c.number);
+
+ const allSameOrAllDifferent = (arr) => {
+ const unique = new Set(arr);
+ return unique.size === 1 || unique.size === 3;
+ };
+
+ return (
+ allSameOrAllDifferent(shapes) &&
+ allSameOrAllDifferent(colors) &&
+ allSameOrAllDifferent(shadings) &&
+ allSameOrAllDifferent(numbers)
+ );
+ }
+
+ function replaceCards(cards) {
+ const indicesToRemove = cards.map(card => cardsOnTable.indexOf(card)).sort((a, b) => b - a);
+ if (deck.length > 0 && cardsOnTable.length <= 12) {
+ for (const index of indicesToRemove) {
+ cardsOnTable.splice(index, 1, deck.pop());
+ }
+ } else {
+ for (const index of indicesToRemove) {
+ cardsOnTable.splice(index, 1);
+ }
+ }
+ }
+
+ function findSetOnTable() {
+ if (cardsOnTable.length < 3) return null;
+ for (let i = 0; i < cardsOnTable.length - 2; i++) {
+ for (let j = i + 1; j < cardsOnTable.length - 1; j++) {
+ for (let k = j + 1; k < cardsOnTable.length; k++) {
+ const potentialSet = [cardsOnTable[i], cardsOnTable[j], cardsOnTable[k]];
+ if (isSet(potentialSet)) {
+ return potentialSet;
+ }
+ }
+ }
+ }
+ return null;
+ }
+
+ function checkGameState() {
+ if (cardsOnTable.length === 0) {
+ showModal("Game Over!", "You've found all the sets! You win!");
+ addCardsBtn.disabled = true;
+ } else if (findSetOnTable() === null && deck.length === 0) {
+ showModal("No More Sets!", "There are no more sets on the table or in the deck. Game over!");
+ addCardsBtn.disabled = true;
+ }
+ }
+
+ function showModal(title, message) {
+ modalTitleEl.textContent = title;
+ modalMessageEl.textContent = message;
+ modalOverlay.classList.add('visible');
+ }
+
+ function hideModal() {
+ modalOverlay.classList.remove('visible');
+ }
+
+ modalBtn.addEventListener('click', hideModal);
+
+ // --- Drawing Functions ---
+ function getCardColor(color) {
+ switch (color) {
+ case 'red': return RED;
+ case 'green': return GREEN;
+ case 'purple': return PURPLE;
+ default: return '#000000';
+ }
+ }
+
+ function drawCard(card, x, y, isSelected) {
+ // Draw card background and border
+ ctx.fillStyle = CARD_BG;
+ ctx.strokeStyle = isSelected ? SELECTED_BORDER : CARD_BORDER;
+ ctx.lineWidth = isSelected ? 4 : 2;
+ ctx.shadowColor = SHADOW_COLOR;
+ ctx.shadowBlur = 8;
+ ctx.shadowOffsetX = 2;
+ ctx.shadowOffsetY = 4;
+ 
+ ctx.beginPath();
+ ctx.roundRect(x, y, CARD_WIDTH, CARD_HEIGHT, 15);
+ ctx.fill();
+ ctx.stroke();
+ ctx.shadowBlur = 0;
+ ctx.shadowOffsetX = 0;
+ ctx.shadowOffsetY = 0;
+ 
+ // Draw shapes on the card
+ const shapeColor = getCardColor(card.color);
+ const numShapes = card.number;
+ const totalShapeHeight = numShapes * SHAPE_HEIGHT + (numShapes - 1) * SHAPE_SPACING;
+ const startY = y + (CARD_HEIGHT - totalShapeHeight) / 2;
+
+ for (let i = 0; i < numShapes; i++) {
+ const shapeY = startY + i * (SHAPE_HEIGHT + SHAPE_SPACING);
+ drawShape(card.shape, shapeColor, card.shading, x + CARD_WIDTH / 2, shapeY + SHAPE_HEIGHT / 2);
+ }
+ }
+
+ function drawShape(shape, color, shading, x, y) {
+ ctx.save();
+ ctx.strokeStyle = color;
+ ctx.lineWidth = 2;
+ ctx.fillStyle = color;
+
+ const path = new Path2D();
+ const shapeWidth = CARD_WIDTH * 0.5;
+ const shapeHeight = SHAPE_HEIGHT;
+
+ if (shape === 'diamond') {
+ path.moveTo(x - shapeWidth / 2, y);
+ path.lineTo(x, y - shapeHeight / 2);
+ path.lineTo(x + shapeWidth / 2, y);
+ path.lineTo(x, y + shapeHeight / 2);
+ path.closePath();
+ } else if (shape === 'squiggle') {
+ path.moveTo(x - shapeWidth / 2, y);
+ path.bezierCurveTo(x - shapeWidth / 4, y - shapeHeight, x + shapeWidth / 4, y + shapeHeight, x + shapeWidth / 2, y);
+ } else if (shape === 'oval') {
+ path.arc(x, y, shapeWidth / 2, 0, 2 * Math.PI);
+ }
+
+ if (shading === 'solid') {
+ ctx.fill(path);
+ } else if (shading === 'striped') {
+ ctx.clip(path);
+ for (let i = x - shapeWidth / 2; i < x + shapeWidth / 2; i += 4) {
+ ctx.beginPath();
+ ctx.moveTo(i, y - shapeHeight / 2);
+ ctx.lineTo(i, y + shapeHeight / 2);
+ ctx.stroke();
+ }
+ } else if (shading === 'open') {
+ ctx.stroke(path);
+ }
+ ctx.restore();
+ }
+
+ function draw() {
+ ctx.clearRect(0, 0, canvas.width, canvas.height);
+ 
+ const cardsPerRow = Math.min(Math.floor(canvas.width / (CARD_WIDTH + CARD_MARGIN * 2)), 4);
+ const numRows = Math.ceil(cardsOnTable.length / cardsPerRow);
+ const totalWidth = cardsPerRow * (CARD_WIDTH + CARD_MARGIN) - CARD_MARGIN;
+ const startX = (canvas.width - totalWidth) / 2;
+ const totalHeight = numRows * (CARD_HEIGHT + CARD_MARGIN) - CARD_MARGIN;
+ const startY = (canvas.height - totalHeight) / 2;
+
+ for (let i = 0; i < cardsOnTable.length; i++) {
+ const card = cardsOnTable[i];
+ const col = i % cardsPerRow;
+ const row = Math.floor(i / cardsPerRow);
+ const x = startX + col * (CARD_WIDTH + CARD_MARGIN);
+ const y = startY + row * (CARD_HEIGHT + CARD_MARGIN);
+ 
+ const isSelected = selectedCards.includes(card);
+ drawCard(card, x, y, isSelected);
+ 
+ // Store card position for click detection
+ card.x = x;
+ card.y = y;
+ card.width = CARD_WIDTH;
+ card.height = CARD_HEIGHT;
+ }
+ }
+
+ function getCardAtPoint(x, y) {
+ for (const card of cardsOnTable) {
+ if (x >= card.x && x <= card.x + card.width && y >= card.y && y <= card.y + card.height) {
+ return card;
+ }
+ }
+ return null;
+ }
+
+ // --- Event Handlers ---
+ function handleCardClick(event) {
+ event.preventDefault();
+ const rect = canvas.getBoundingClientRect();
+ const x = event.clientX - rect.left;
+ const y = event.clientY - rect.top;
+ 
+ const clickedCard = getCardAtPoint(x, y);
+
+ if (clickedCard) {
+ const index = selectedCards.indexOf(clickedCard);
+ if (index > -1) {
+ selectedCards.splice(index, 1);
+ } else {
+ if (selectedCards.length < 3) {
+ selectedCards.push(clickedCard);
+ }
+ }
+ 
+ draw();
+ 
+ if (selectedCards.length === 3) {
+ if (isSet(selectedCards)) {
+ setsFound++;
+ setsFoundEl.textContent = setsFound;
+ replaceCards(selectedCards);
+ selectedCards = [];
+ draw();
+ } else {
+ showModal("Incorrect Set", "That is not a valid set. Try again!");
+ }
+ selectedCards = [];
+ }
+ }
+ updateInfoPanel();
+ checkGameState();
+ }
+
+ function resizeCanvas() {
+ const container = document.querySelector('.game-area');
+ const aspectRatio = 1.5; // Example aspect ratio, can be adjusted
+ const containerWidth = container.clientWidth;
+ 
+ // Set canvas size based on container width and aspect ratio
+ canvas.width = containerWidth - 30; // 30 is for padding
+ canvas.height = canvas.width / aspectRatio;
+ 
+ draw();
+ }
+
+ function updateInfoPanel() {
+ cardsRemainingEl.textContent = deck.length;
+ }
+
+ function newGame() {
+ createDeck();
+ cardsOnTable = [];
+ dealCards(12);
+ selectedCards = [];
+ setsFound = 0;
+ setsFoundEl.textContent = setsFound;
+ updateInfoPanel();
+ addCardsBtn.disabled = false;
+ resizeCanvas();
+ }
+
+ addCardsBtn.addEventListener('click', () => {
+ if (cardsOnTable.length >= 21) {
+ showModal("Too Many Cards", "The table is full! Please find a set to remove cards.");
+ } else if (dealCards(3)) {
+ draw();
+ updateInfoPanel();
+ } else {
+ showModal("Deck Empty", "No more cards in the deck!");
+ }
+ checkGameState();
+ });
+
+ newGameBtn.addEventListener('click', newGame);
+ canvas.addEventListener('click', handleCardClick);
+ window.addEventListener('resize', resizeCanvas);
+ 
+ // Initial setup
+ window.onload = function() {
+ newGame();
+ };
+
+ </script>
+
+</body>
+</html>
